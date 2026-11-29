@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { useAuthStore } from './auth-store';
 import type { Loan } from '../types/loan';
 import type { Payment } from '../types/payment';
 import { getSampleLoans } from '../utils/sample-data';
@@ -13,10 +14,6 @@ interface LoanState {
   loans: Record<string, Loan>;
   payments: Record<string, Payment[]>;
   settings: Settings;
-  userEmail: string | null;
-
-  login: (email: string) => void;
-  logout: () => void;
 
   // Loan CRUD
   addLoan: (loan: Omit<Loan, 'id' | 'createdAt'>) => string;
@@ -35,19 +32,34 @@ interface LoanState {
   importData: (jsonString: string) => boolean;
 }
 
+export const initialLoanData = {
+  loans: {},
+  payments: {},
+  settings: { currency: 'INR', seedDataLoaded: false },
+} satisfies Pick<LoanState, 'loans' | 'payments' | 'settings'>;
+
+export const loanStorageKey = (userId: string) => `my-loans-store:${userId}`;
+
+// Each signed-in user reads and writes their own key; nothing is saved while signed out.
+const perUserStorage = createJSONStorage(() => ({
+  getItem: () => {
+    const user = useAuthStore.getState().currentUser;
+    return user ? localStorage.getItem(loanStorageKey(user)) : null;
+  },
+  setItem: (_name: string, value: string) => {
+    const user = useAuthStore.getState().currentUser;
+    if (user) localStorage.setItem(loanStorageKey(user), value);
+  },
+  removeItem: () => {
+    const user = useAuthStore.getState().currentUser;
+    if (user) localStorage.removeItem(loanStorageKey(user));
+  },
+}));
+
 export const useLoanStore = create<LoanState>()(
   persist(
     (set, get) => ({
-      loans: {},
-      payments: {},
-      settings: {
-        currency: 'INR',
-        seedDataLoaded: false,
-      },
-      userEmail: null,
-
-      login: (email) => set({ userEmail: email.trim().toLowerCase() }),
-      logout: () => set({ userEmail: null }),
+      ...initialLoanData,
 
       addLoan: (loanData) => {
         const id = crypto.randomUUID();
@@ -153,11 +165,7 @@ export const useLoanStore = create<LoanState>()(
       },
 
       clearAllData: () => {
-        set({
-          loans: {},
-          payments: {},
-          settings: { currency: 'INR', seedDataLoaded: false },
-        });
+        set(initialLoanData);
       },
 
       exportData: () => {
@@ -189,6 +197,12 @@ export const useLoanStore = create<LoanState>()(
     }),
     {
       name: 'my-loans-store',
+      storage: perUserStorage,
+      partialize: (state) => ({
+        loans: state.loans,
+        payments: state.payments,
+        settings: state.settings,
+      }),
       version: 2,
       migrate: (persistedState: unknown, version: number) => {
         const state = persistedState as LoanState;

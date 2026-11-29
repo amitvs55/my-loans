@@ -1,12 +1,15 @@
 import { useState, useRef } from 'react';
 import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut } from 'lucide-react';
 import { useLoanStore } from '../store/loan-store';
+import { useAuthStore } from '../store/auth-store';
+import { logout } from '../store/session';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import styles from './SettingsPage.module.css';
 
 export default function SettingsPage() {
-  const { loadSampleData, clearAllData, exportData, importData, userEmail, logout } = useLoanStore();
+  const { loadSampleData, clearAllData, exportData, importData } = useLoanStore();
+  const currentUser = useAuthStore(s => s.currentUser);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -56,7 +59,7 @@ export default function SettingsPage() {
             <div className={styles.actionItem}>
               <div className={styles.actionInfo}>
                 <strong>Signed in as</strong>
-                <p>{userEmail}</p>
+                <p>{currentUser}</p>
               </div>
               <Button
                 size="sm"

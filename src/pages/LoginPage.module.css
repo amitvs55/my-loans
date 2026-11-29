@@ -55,6 +55,29 @@
   color: var(--color-text-dark);
 }
 
+.formError {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-overdue-light);
+  color: var(--color-overdue);
+  font-size: var(--text-sm);
+}
+
+.switch {
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.switchButton {
+  color: var(--color-accent-dark);
+  font-weight: 600;
+}
+
+.switchButton:hover {
+  text-decoration: underline;
+}
+
 .note {
   text-align: center;
   font-size: var(--text-xs);

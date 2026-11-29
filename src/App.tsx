@@ -7,12 +7,12 @@ import LoanDetailPage from './pages/LoanDetailPage';
 import StrategiesPage from './pages/StrategiesPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
-import { useLoanStore } from './store/loan-store';
+import { useAuthStore } from './store/auth-store';
 
 export default function App() {
-  const userEmail = useLoanStore(s => s.userEmail);
+  const currentUser = useAuthStore(s => s.currentUser);
 
-  if (!userEmail) return <LoginPage />;
+  if (!currentUser) return <LoginPage />;
 
   return (
     <HashRouter>
