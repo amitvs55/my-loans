@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F1F3D" />
+    <title>My Loans has moved</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: #0F1F3D;
+        color: #fff;
+        min-height: 100dvh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 24px;
+        line-height: 1.5;
+      }
+      main { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 20px; }
+      h1 { font-size: 1.75rem; text-align: center; }
+      .lead { text-align: center; color: #8892A4; }
+      .card { background: #fff; color: #1A1A2E; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+      .card h2 { font-size: 1.05rem; }
+      .card p, .card li { font-size: 0.875rem; color: #4A5568; }
+      .card ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+      .button {
+        display: block; width: 100%; text-align: center; text-decoration: none; border: none; cursor: pointer;
+        font: inherit; font-weight: 600; border-radius: 12px; padding: 14px;
+        background: #00D2C6; color: #fff;
+      }
+      .button.secondary { background: #E6FAF9; color: #00897F; padding: 10px; font-size: 0.875rem; }
+      #backups { display: flex; flex-direction: column; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>My Loans has moved</h1>
+      <p class="lead">The app now has real accounts that sync across all your devices.</p>
+
+      <a class="button" href="https://my-loans-production.up.railway.app/">Open the new My Loans</a>
+
+      <section class="card" id="backup-card" hidden>
+        <h2>Bring your loans with you</h2>
+        <p>This phone still has loans saved from the old version. To move them:</p>
+        <ol>
+          <li>Download your backup below.</li>
+          <li>Open the new app and create your account.</li>
+          <li>Go to <strong>Settings → Import Data</strong> and choose the downloaded file.</li>
+        </ol>
+        <div id="backups"></div>
+      </section>
+
+      <section class="card">
+        <h2>Using it from your home screen?</h2>
+        <p>Remove the old My Loans icon, open the new link above, and choose <strong>Add to Home Screen</strong> again.</p>
+      </section>
+    </main>
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+      }
+      if (window.caches) {
+        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+      }
+
+      const backups = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key !== 'my-loans-store' && !key.startsWith('my-loans-store:')) continue;
+        try {
+          const state = JSON.parse(localStorage.getItem(key)).state;
+          if (!state || Object.keys(state.loans || {}).length === 0) continue;
+          backups.push({
+            label: key.includes(':') ? key.slice(key.indexOf(':') + 1) : 'this device',
+            count: Object.keys(state.loans).length,
+            data: { loans: state.loans, payments: state.payments || {}, settings: state.settings, exportedAt: new Date().toISOString() },
+          });
+        } catch (e) {
+          // Skip anything that isn't valid saved data.
+        }
+      }
+
+      if (backups.length > 0) {
+        document.getElementById('backup-card').hidden = false;
+        const list = document.getElementById('backups');
+        for (const backup of backups) {
+          const button = document.createElement('button');
+          button.className = 'button secondary';
+          button.textContent = `Download backup — ${backup.label} (${backup.count} loan${backup.count === 1 ? '' : 's'})`;
+          button.addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(backup.data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `my-loans-backup-${backup.label.replace(/[^a-z0-9]+/gi, '-')}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          });
+          list.appendChild(button);
+        }
+      }
+    </script>
+  </body>
+</html>
