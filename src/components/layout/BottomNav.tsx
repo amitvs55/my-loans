@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router';
-import { LayoutDashboard, PlusCircle, TrendingUp, Settings } from 'lucide-react';
+import { LayoutDashboard, PlusCircle, TrendingUp, Percent, Settings } from 'lucide-react';
 import styles from './BottomNav.module.css';
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/add-loan', icon: PlusCircle, label: 'Add Loan' },
   { to: '/strategies', icon: TrendingUp, label: 'Strategies' },
+  { to: '/interest', icon: Percent, label: 'Interest' },
   { to: '/settings', icon: Settings, label: 'Settings' },
 ];
 

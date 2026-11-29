@@ -1,0 +1,187 @@
+.page {
+  padding-top: var(--space-6);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.title {
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.badge {
+  background: var(--color-bg-secondary);
+  color: var(--color-accent);
+  font-family: var(--font-heading);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.summary {
+  margin: 0 var(--space-4);
+  animation: slideUp var(--transition-base) ease-out;
+}
+
+.summaryLabel {
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.summaryAmount {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.summaryNote {
+  font-size: var(--text-xs);
+  opacity: 0.85;
+  margin-top: 2px;
+}
+
+.divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: var(--space-4) 0;
+}
+
+.summaryStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.statLabel {
+  font-size: var(--text-xs);
+  opacity: 0.8;
+}
+
+.statValue {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.summaryFoot {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  opacity: 0.8;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--space-6) var(--space-4) var(--space-3);
+}
+
+.sectionTitle {
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+}
+
+.sectionHint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+
+.loanCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.loanTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.loanName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.loanName strong {
+  font-family: var(--font-heading);
+  color: var(--color-text-dark);
+}
+
+.loanName span {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.monthly {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.monthly span:last-child {
+  text-align: right;
+}
+
+.interestText {
+  color: var(--color-overdue);
+}
+
+.loanStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.loanStats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.loanStats span {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.loanStats strong {
+  font-family: var(--font-heading);
+  font-size: var(--text-base);
+  color: var(--color-text-dark);
+}
+
+.loanStats div:last-child {
+  text-align: right;
+}
+
+.footnote {
+  padding: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-align: center;
+}

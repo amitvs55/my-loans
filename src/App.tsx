@@ -6,6 +6,7 @@ import EditLoanPage from './pages/EditLoanPage';
 import LoanDetailPage from './pages/LoanDetailPage';
 import StrategiesPage from './pages/StrategiesPage';
 import SettingsPage from './pages/SettingsPage';
+import InterestPage from './pages/InterestPage';
 import LoginPage from './pages/LoginPage';
 import RecoveryCodePage from './pages/RecoveryCodePage';
 import { useAuthStore } from './store/auth-store';
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="edit-loan/:id" element={<EditLoanPage />} />
           <Route path="loan/:id" element={<LoanDetailPage />} />
           <Route path="strategies" element={<StrategiesPage />} />
+          <Route path="interest" element={<InterestPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Routes>
