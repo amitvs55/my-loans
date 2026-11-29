@@ -1,16 +1,20 @@
-import { useState, useRef } from 'react';
-import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut } from 'lucide-react';
+import { useState, useRef, type FormEvent } from 'react';
+import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut, KeyRound } from 'lucide-react';
 import { useLoanStore } from '../store/loan-store';
 import { useAuthStore } from '../store/auth-store';
-import { logout } from '../store/session';
+import { logout, regenerateRecoveryCode } from '../store/session';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import Input from '../components/ui/Input';
 import styles from './SettingsPage.module.css';
 
 export default function SettingsPage() {
   const { loadSampleData, clearAllData, exportData, importData } = useLoanStore();
   const currentUser = useAuthStore(s => s.currentUser);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [showNewCode, setShowNewCode] = useState(false);
+  const [password, setPassword] = useState('');
+  const [codeError, setCodeError] = useState<string | undefined>();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = () => {
@@ -36,6 +40,22 @@ export default function SettingsPage() {
     };
     reader.readAsText(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleLogout = async () => {
+    if (await logout()) return;
+    if (window.confirm("Some recent changes haven't been saved to your account yet (you may be offline). Log out anyway and lose them?")) {
+      await logout({ force: true });
+    }
+  };
+
+  const handleNewCode = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await regenerateRecoveryCode(password);
+    } catch (error) {
+      setCodeError((error as Error).message);
+    }
   };
 
   const handleClear = () => {
@@ -64,12 +84,64 @@ export default function SettingsPage() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={logout}
+                onClick={handleLogout}
                 icon={<LogOut size={14} />}
               >
                 Logout
               </Button>
             </div>
+
+            <div className={styles.actionItem}>
+              <div className={styles.actionInfo}>
+                <strong>Recovery code</strong>
+                <p>Lost your code? Get a new one (the old one stops working)</p>
+              </div>
+              {!showNewCode && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowNewCode(true)}
+                  icon={<KeyRound size={14} />}
+                >
+                  New code
+                </Button>
+              )}
+            </div>
+
+            {showNewCode && (
+              <form className={styles.inlineForm} onSubmit={handleNewCode} noValidate>
+                <Input
+                  id="settings-password"
+                  label="Confirm your password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={e => {
+                    setPassword(e.target.value);
+                    setCodeError(undefined);
+                  }}
+                  error={codeError}
+                  autoFocus
+                />
+                <div className={styles.inlineButtons}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowNewCode(false);
+                      setPassword('');
+                      setCodeError(undefined);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" disabled={!password}>
+                    Get new code
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
         </Card>
 
@@ -161,7 +233,7 @@ export default function SettingsPage() {
           <div className={styles.about}>
             <p><strong>My Loans</strong> — Loan Management App</p>
             <p>Version 1.0.0</p>
-            <p>All data is stored locally on your device. No data is sent to any server.</p>
+            <p>Your loans are saved to your account and sync across all your devices.</p>
             <div className={styles.features}>
               <span className={styles.featureTag}>EMI Calculator</span>
               <span className={styles.featureTag}>Amortization</span>

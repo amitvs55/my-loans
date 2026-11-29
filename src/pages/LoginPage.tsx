@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Wallet, ArrowRight } from 'lucide-react';
-import { signIn, signUp } from '../store/session';
+import { signIn, signUp, recoverAccount } from '../store/session';
 import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
@@ -9,12 +9,19 @@ import styles from './LoginPage.module.css';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 
-type Mode = 'signin' | 'signup';
+type Mode = 'signin' | 'signup' | 'recover';
+
+const TITLES: Record<Mode, string> = {
+  signin: 'Sign in',
+  signup: 'Create account',
+  recover: 'Reset password',
+};
 
 interface FieldErrors {
   email?: string;
   password?: string;
   confirm?: string;
+  recoveryCode?: string;
   form?: string;
 }
 
@@ -23,26 +30,29 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const isSignUp = mode === 'signup';
+  const isNewPassword = mode !== 'signin';
 
-  const switchMode = () => {
-    setMode(isSignUp ? 'signin' : 'signup');
+  const switchMode = (next: Mode) => {
+    setMode(next);
     setPassword('');
     setConfirm('');
+    setRecoveryCode('');
     setErrors({});
   };
 
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
     if (!EMAIL_PATTERN.test(email.trim())) next.email = 'Please enter a valid email address';
+    if (mode === 'recover' && !recoveryCode.trim()) next.recoveryCode = 'Please enter your recovery code';
     if (!password) next.password = 'Please enter your password';
-    else if (isSignUp && password.length < MIN_PASSWORD_LENGTH) {
+    else if (isNewPassword && password.length < MIN_PASSWORD_LENGTH) {
       next.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
     }
-    if (isSignUp && confirm !== password) next.confirm = 'Passwords do not match';
+    if (isNewPassword && confirm !== password) next.confirm = 'Passwords do not match';
     return next;
   };
 
@@ -53,9 +63,19 @@ export default function LoginPage() {
     if (Object.keys(fieldErrors).length > 0) return;
 
     setSubmitting(true);
-    const error = isSignUp ? await signUp(email, password) : await signIn(email, password);
-    setSubmitting(false);
-    if (error) setErrors({ form: error });
+    try {
+      if (mode === 'signup') await signUp(email, password);
+      else if (mode === 'recover') await recoverAccount(email, recoveryCode, password);
+      else await signIn(email, password);
+    } catch (error) {
+      setErrors({ form: (error as Error).message });
+      setSubmitting(false);
+    }
+  };
+
+  const clearErrorsOnChange = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setter(e.target.value);
+    setErrors({});
   };
 
   return (
@@ -70,7 +90,12 @@ export default function LoginPage() {
 
       <Card className={styles.card}>
         <form onSubmit={handleSubmit} noValidate className={styles.form}>
-          <h2 className={styles.heading}>{isSignUp ? 'Create account' : 'Sign in'}</h2>
+          <h2 className={styles.heading}>{TITLES[mode]}</h2>
+          {mode === 'recover' && (
+            <p className={styles.help}>
+              Enter the recovery code you saved when you created your account, then choose a new password.
+            </p>
+          )}
 
           {errors.form && <p className={styles.formError} role="alert">{errors.form}</p>}
 
@@ -82,27 +107,34 @@ export default function LoginPage() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={e => {
-              setEmail(e.target.value);
-              setErrors({});
-            }}
+            onChange={clearErrorsOnChange(setEmail)}
             error={errors.email}
             autoFocus
           />
+          {mode === 'recover' && (
+            <Input
+              id="login-recovery-code"
+              label="Recovery code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+              value={recoveryCode}
+              onChange={clearErrorsOnChange(setRecoveryCode)}
+              error={errors.recoveryCode}
+            />
+          )}
           <Input
             id="login-password"
-            label="Password"
+            label={mode === 'recover' ? 'New password' : 'Password'}
             type="password"
-            autoComplete={isSignUp ? 'new-password' : 'current-password'}
-            placeholder={isSignUp ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
+            autoComplete={isNewPassword ? 'new-password' : 'current-password'}
+            placeholder={isNewPassword ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Your password'}
             value={password}
-            onChange={e => {
-              setPassword(e.target.value);
-              setErrors({});
-            }}
+            onChange={clearErrorsOnChange(setPassword)}
             error={errors.password}
           />
-          {isSignUp && (
+          {isNewPassword && (
             <Input
               id="login-confirm"
               label="Confirm password"
@@ -110,34 +142,35 @@ export default function LoginPage() {
               autoComplete="new-password"
               placeholder="Re-enter password"
               value={confirm}
-              onChange={e => {
-                setConfirm(e.target.value);
-                setErrors({});
-              }}
+              onChange={clearErrorsOnChange(setConfirm)}
               error={errors.confirm}
             />
           )}
 
-          <Button
-            type="submit"
-            fullWidth
-            size="lg"
-            disabled={submitting}
-            icon={<ArrowRight size={18} />}
-          >
-            {isSignUp ? 'Create account' : 'Sign in'}
+          {mode === 'signin' && (
+            <button type="button" className={styles.forgot} onClick={() => switchMode('recover')}>
+              Forgot password?
+            </button>
+          )}
+
+          <Button type="submit" fullWidth size="lg" disabled={submitting} icon={<ArrowRight size={18} />}>
+            {submitting ? 'Please wait…' : TITLES[mode]}
           </Button>
 
           <p className={styles.switch}>
-            {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
-            <button type="button" className={styles.switchButton} onClick={switchMode}>
-              {isSignUp ? 'Sign in' : 'Create one'}
+            {mode === 'signin' ? "Don't have an account?" : 'Remembered your account?'}{' '}
+            <button
+              type="button"
+              className={styles.switchButton}
+              onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+            >
+              {mode === 'signin' ? 'Create one' : 'Sign in'}
             </button>
           </p>
         </form>
       </Card>
 
-      <p className={styles.note}>Your data stays on this device.</p>
+      <p className={styles.note}>Your loans sync securely across your devices.</p>
     </div>
   );
 }

@@ -32,15 +32,17 @@ interface LoanState {
   importData: (jsonString: string) => boolean;
 }
 
-export const initialLoanData = {
+export type LoanData = Pick<LoanState, 'loans' | 'payments' | 'settings'>;
+
+export const initialLoanData: LoanData = {
   loans: {},
   payments: {},
   settings: { currency: 'INR', seedDataLoaded: false },
-} satisfies Pick<LoanState, 'loans' | 'payments' | 'settings'>;
+};
 
 export const loanStorageKey = (userId: string) => `my-loans-store:${userId}`;
 
-// Each signed-in user reads and writes their own key; nothing is saved while signed out.
+// Per-user offline cache of the server copy; nothing is saved while signed out.
 const perUserStorage = createJSONStorage(() => ({
   getItem: () => {
     const user = useAuthStore.getState().currentUser;

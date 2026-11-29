@@ -1,23 +1,24 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export interface Account {
-  salt: string;
-  hash: string;
-  createdAt: string;
-}
+type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
 interface AuthState {
-  accounts: Record<string, Account>;
+  status: AuthStatus;
   currentUser: string | null;
+  recoveryCode: string | null;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (): AuthState => ({
-      accounts: {},
+      status: 'loading',
       currentUser: null,
+      recoveryCode: null,
     }),
-    { name: 'my-loans-auth' }
+    {
+      name: 'my-loans-session',
+      partialize: (state) => ({ currentUser: state.currentUser }),
+    }
   )
 );

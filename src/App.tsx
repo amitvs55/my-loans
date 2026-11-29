@@ -7,12 +7,16 @@ import LoanDetailPage from './pages/LoanDetailPage';
 import StrategiesPage from './pages/StrategiesPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
+import RecoveryCodePage from './pages/RecoveryCodePage';
 import { useAuthStore } from './store/auth-store';
 
 export default function App() {
+  const status = useAuthStore(s => s.status);
   const currentUser = useAuthStore(s => s.currentUser);
+  const recoveryCode = useAuthStore(s => s.recoveryCode);
 
-  if (!currentUser) return <LoginPage />;
+  if (!currentUser) return status === 'loading' ? null : <LoginPage />;
+  if (recoveryCode) return <RecoveryCodePage code={recoveryCode} />;
 
   return (
     <HashRouter>

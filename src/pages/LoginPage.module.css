@@ -63,6 +63,53 @@
   font-size: var(--text-sm);
 }
 
+.help {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.forgot {
+  align-self: flex-end;
+  margin-top: calc(-1 * var(--space-3));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+
+.forgot:hover {
+  text-decoration: underline;
+}
+
+.code {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  border: 1.5px dashed var(--color-accent);
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--color-text-dark);
+  word-break: break-all;
+  user-select: all;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+}
+
 .switch {
   text-align: center;
   font-size: var(--text-sm);

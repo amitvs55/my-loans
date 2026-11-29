@@ -1,5 +1,5 @@
-const CACHE_NAME = 'my-loans-v2';
-const BASE = '/my-loans/';
+const CACHE_NAME = 'my-loans-v3';
+const BASE = '/';
 const STATIC_ASSETS = [
   BASE,
   BASE + 'manifest.json',
@@ -29,6 +29,12 @@ self.addEventListener('activate', (event) => {
 // Fetch: network-first for navigation, cache-first for static assets
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  const url = new URL(request.url);
+
+  // Account and sync requests must always reach the server.
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(

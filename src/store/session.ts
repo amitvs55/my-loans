@@ -1,80 +1,165 @@
+import { api, ApiError, OFFLINE_STATUS } from '../api';
 import { useAuthStore } from './auth-store';
-import { useLoanStore, initialLoanData, loanStorageKey } from './loan-store';
+import { useLoanStore, initialLoanData, loanStorageKey, type LoanData } from './loan-store';
 
-const LEGACY_STORE_KEY = 'my-loans-store';
-const PBKDF2_ITERATIONS = 210_000;
+const SAVE_DELAY_MS = 800;
+const pendingKey = (user: string) => `my-loans-pending:${user}`;
+const currentUser = () => useAuthStore.getState().currentUser;
 
-export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+let applyingRemote = false;
+let changeVersion = 0;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-
-const fromHex = (hex: string) =>
-  new Uint8Array((hex.match(/.{2}/g) ?? []).map(h => parseInt(h, 16)));
-
-async function hashPassword(password: string, salt: Uint8Array<ArrayBuffer>) {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS },
-    key,
-    256
-  );
-  return toHex(new Uint8Array(bits));
+async function withoutSync(update: () => void | Promise<void>) {
+  applyingRemote = true;
+  try {
+    await update();
+  } finally {
+    applyingRemote = false;
+  }
 }
 
-// Data saved before accounts existed belongs to whoever creates the first account on this device.
-function adoptLegacyData(userId: string) {
-  const legacy = localStorage.getItem(LEGACY_STORE_KEY);
-  if (!legacy) return;
-  localStorage.setItem(loanStorageKey(userId), legacy);
-  localStorage.removeItem(LEGACY_STORE_KEY);
+function snapshot(): LoanData {
+  const { loans, payments, settings } = useLoanStore.getState();
+  return { loans, payments, settings };
 }
 
-async function startSession(userId: string) {
-  useLoanStore.setState(initialLoanData);
-  useAuthStore.setState({ currentUser: userId });
-  await useLoanStore.persist.rehydrate();
+async function pushToServer(): Promise<boolean> {
+  const user = currentUser();
+  if (!user) return true;
+  clearTimeout(saveTimer);
+  const versionAtPush = changeVersion;
+  try {
+    await api('/api/data', { method: 'PUT', body: { data: snapshot() } });
+    if (currentUser() === user && changeVersion === versionAtPush) {
+      localStorage.removeItem(pendingKey(user));
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) await endLocalSession({ keepCache: true });
+    return false;
+  }
 }
 
-export async function signUp(email: string, password: string): Promise<string | null> {
-  const userId = normalizeEmail(email);
-  const { accounts } = useAuthStore.getState();
-  if (accounts[userId]) return 'An account with this email already exists. Please sign in.';
+async function syncFromServer(user: string) {
+  const { data } = await api<{ data: LoanData | null }>('/api/data');
+  if (currentUser() !== user) return;
 
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const hash = await hashPassword(password, salt);
+  const local = snapshot();
+  const hasLocalData = Object.keys(local.loans).length > 0;
+  if (localStorage.getItem(pendingKey(user)) || (!data && hasLocalData)) {
+    await pushToServer();
+    return;
+  }
+  if (data) {
+    await withoutSync(() => {
+      useLoanStore.setState({ ...initialLoanData, ...data });
+    });
+  }
+}
 
-  if (Object.keys(accounts).length === 0) adoptLegacyData(userId);
-
-  useAuthStore.setState({
-    accounts: {
-      ...accounts,
-      [userId]: { salt: toHex(salt), hash, createdAt: new Date().toISOString() },
-    },
+async function startSession(email: string) {
+  await withoutSync(async () => {
+    useAuthStore.setState({ currentUser: null });
+    useLoanStore.setState(initialLoanData);
+    useAuthStore.setState({ currentUser: email, status: 'signedIn' });
+    await useLoanStore.persist.rehydrate();
   });
-  await startSession(userId);
-  return null;
+  try {
+    await syncFromServer(email);
+  } catch {
+    // Offline: keep showing this device's cached copy; changes sync once back online.
+  }
 }
 
-export async function signIn(email: string, password: string): Promise<string | null> {
-  const userId = normalizeEmail(email);
-  const account = useAuthStore.getState().accounts[userId];
-  if (!account) return 'Incorrect email or password.';
-
-  const hash = await hashPassword(password, fromHex(account.salt));
-  if (hash !== account.hash) return 'Incorrect email or password.';
-
-  await startSession(userId);
-  return null;
+async function endLocalSession({ keepCache }: { keepCache: boolean }) {
+  const user = currentUser();
+  clearTimeout(saveTimer);
+  await withoutSync(() => {
+    useAuthStore.setState({ currentUser: null, status: 'signedOut', recoveryCode: null });
+    useLoanStore.setState(initialLoanData);
+  });
+  if (user && !keepCache) {
+    localStorage.removeItem(loanStorageKey(user));
+    localStorage.removeItem(pendingKey(user));
+  }
 }
 
-export function logout() {
-  useAuthStore.setState({ currentUser: null });
-  useLoanStore.setState(initialLoanData);
+useLoanStore.subscribe(() => {
+  const user = currentUser();
+  if (applyingRemote || !user) return;
+  changeVersion += 1;
+  localStorage.setItem(pendingKey(user), '1');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(pushToServer, SAVE_DELAY_MS);
+});
+
+window.addEventListener('online', () => {
+  const user = currentUser();
+  if (user && localStorage.getItem(pendingKey(user))) void pushToServer();
+});
+
+export async function initSession() {
+  try {
+    const { email } = await api<{ email: string }>('/api/auth/me');
+    if (email === currentUser()) {
+      useAuthStore.setState({ status: 'signedIn' });
+      await syncFromServer(email);
+    } else {
+      await startSession(email);
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === OFFLINE_STATUS) {
+      useAuthStore.setState({ status: currentUser() ? 'signedIn' : 'signedOut' });
+    } else {
+      await endLocalSession({ keepCache: true });
+    }
+  }
+}
+
+interface AuthResponse {
+  email: string;
+  recoveryCode?: string;
+}
+
+async function completeSignIn(response: AuthResponse) {
+  useAuthStore.setState({ recoveryCode: response.recoveryCode ?? null });
+  await startSession(response.email);
+}
+
+export async function signUp(email: string, password: string) {
+  await completeSignIn(await api<AuthResponse>('/api/auth/signup', { method: 'POST', body: { email, password } }));
+}
+
+export async function signIn(email: string, password: string) {
+  await completeSignIn(await api<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } }));
+}
+
+export async function recoverAccount(email: string, recoveryCode: string, newPassword: string) {
+  await completeSignIn(
+    await api<AuthResponse>('/api/auth/recover', { method: 'POST', body: { email, recoveryCode, newPassword } })
+  );
+}
+
+export async function regenerateRecoveryCode(password: string) {
+  const { recoveryCode } = await api<{ recoveryCode: string }>('/api/auth/recovery-code', {
+    method: 'POST',
+    body: { password },
+  });
+  useAuthStore.setState({ recoveryCode });
+}
+
+export function dismissRecoveryCode() {
+  useAuthStore.setState({ recoveryCode: null });
+}
+
+/** Returns false if unsaved changes couldn't reach the server and `force` wasn't set. */
+export async function logout({ force = false } = {}): Promise<boolean> {
+  const user = currentUser();
+  if (user && localStorage.getItem(pendingKey(user)) && !(await pushToServer()) && !force) {
+    return false;
+  }
+  await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  await endLocalSession({ keepCache: false });
+  return true;
 }
