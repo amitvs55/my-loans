@@ -1,12 +1,133 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut, KeyRound } from 'lucide-react';
+import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut, KeyRound, Lock } from 'lucide-react';
 import { useLoanStore } from '../store/loan-store';
 import { useAuthStore } from '../store/auth-store';
-import { logout, regenerateRecoveryCode } from '../store/session';
+import { logout, regenerateRecoveryCode, changePassword } from '../store/session';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import styles from './SettingsPage.module.css';
+
+const MIN_PASSWORD_LENGTH = 6;
+
+function ChangePassword() {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState<{ current?: string; next?: string; confirm?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const reset = () => {
+    setCurrent('');
+    setNext('');
+    setConfirm('');
+    setErrors({});
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const fieldErrors: typeof errors = {};
+    if (!current) fieldErrors.current = 'Please enter your current password';
+    if (next.length < MIN_PASSWORD_LENGTH) fieldErrors.next = `Must be at least ${MIN_PASSWORD_LENGTH} characters`;
+    if (confirm !== next) fieldErrors.confirm = 'Passwords do not match';
+    setErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) return;
+
+    setSaving(true);
+    try {
+      await changePassword(current, next);
+      reset();
+      setOpen(false);
+      setDone(true);
+    } catch (error) {
+      const message = (error as Error).message;
+      setErrors(message.toLowerCase().includes('current') ? { current: message } : { next: message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const clearOnChange = (setter: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setter(e.target.value);
+    setErrors({});
+  };
+
+  return (
+    <>
+      <div className={styles.actionItem}>
+        <div className={styles.actionInfo}>
+          <strong>Password</strong>
+          <p>{done ? 'Password changed. Other devices were signed out.' : 'Change the password you sign in with'}</p>
+        </div>
+        {!open && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setOpen(true);
+              setDone(false);
+            }}
+            icon={<Lock size={14} />}
+          >
+            Change
+          </Button>
+        )}
+      </div>
+
+      {open && (
+        <form className={styles.inlineForm} onSubmit={handleSubmit} noValidate>
+          <Input
+            id="current-password"
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            value={current}
+            onChange={clearOnChange(setCurrent)}
+            error={errors.current}
+            autoFocus
+          />
+          <Input
+            id="new-password"
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+            value={next}
+            onChange={clearOnChange(setNext)}
+            error={errors.next}
+          />
+          <Input
+            id="confirm-new-password"
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={clearOnChange(setConfirm)}
+            error={errors.confirm}
+          />
+          <div className={styles.inlineButtons}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                reset();
+                setOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? 'Saving…' : 'Save password'}
+            </Button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}
 
 export default function SettingsPage() {
   const { loadSampleData, clearAllData, exportData, importData } = useLoanStore();
@@ -90,6 +211,8 @@ export default function SettingsPage() {
                 Logout
               </Button>
             </div>
+
+            <ChangePassword />
 
             <div className={styles.actionItem}>
               <div className={styles.actionInfo}>

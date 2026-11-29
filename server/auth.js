@@ -179,6 +179,24 @@ authRouter.post('/recovery-code', rateLimit, requireUser, async (req, res) => {
   res.json({ recoveryCode });
 });
 
+authRouter.post('/password', rateLimit, requireUser, async (req, res) => {
+  const newPassword = req.body?.newPassword;
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+  const ok = await verifySecret(String(req.body?.currentPassword ?? ''), rows[0].password_hash);
+  if (!ok) return res.status(401).json({ error: 'Current password is incorrect.' });
+
+  await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashSecret(newPassword), req.user.id]);
+  // Sign out every other device; this one stays signed in.
+  await pool.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [
+    req.user.id,
+    hashToken(readCookie(req, SESSION_COOKIE)),
+  ]);
+  res.json({ ok: true });
+});
+
 authRouter.post('/logout', async (req, res) => {
   const token = readCookie(req, SESSION_COOKIE);
   if (token) await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);

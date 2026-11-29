@@ -149,6 +149,10 @@ export async function regenerateRecoveryCode(password: string) {
   useAuthStore.setState({ recoveryCode });
 }
 
+export async function changePassword(currentPassword: string, newPassword: string) {
+  await api('/api/auth/password', { method: 'POST', body: { currentPassword, newPassword } });
+}
+
 export function dismissRecoveryCode() {
   useAuthStore.setState({ recoveryCode: null });
 }
