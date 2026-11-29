@@ -6,8 +6,14 @@ import EditLoanPage from './pages/EditLoanPage';
 import LoanDetailPage from './pages/LoanDetailPage';
 import StrategiesPage from './pages/StrategiesPage';
 import SettingsPage from './pages/SettingsPage';
+import LoginPage from './pages/LoginPage';
+import { useLoanStore } from './store/loan-store';
 
 export default function App() {
+  const userEmail = useLoanStore(s => s.userEmail);
+
+  if (!userEmail) return <LoginPage />;
+
   return (
     <HashRouter>
       <Routes>

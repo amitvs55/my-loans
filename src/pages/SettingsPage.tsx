@@ -1,12 +1,12 @@
 import { useState, useRef } from 'react';
-import { Database, Download, Upload, Trash2, RefreshCw, Info } from 'lucide-react';
+import { Database, Download, Upload, Trash2, RefreshCw, Info, User, LogOut } from 'lucide-react';
 import { useLoanStore } from '../store/loan-store';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import styles from './SettingsPage.module.css';
 
 export default function SettingsPage() {
-  const { loadSampleData, clearAllData, exportData, importData } = useLoanStore();
+  const { loadSampleData, clearAllData, exportData, importData, userEmail, logout } = useLoanStore();
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -48,6 +48,28 @@ export default function SettingsPage() {
       </div>
 
       <div className={styles.content}>
+        <Card className={styles.section}>
+          <h3 className={styles.sectionTitle}>
+            <User size={18} /> Account
+          </h3>
+          <div className={styles.actions}>
+            <div className={styles.actionItem}>
+              <div className={styles.actionInfo}>
+                <strong>Signed in as</strong>
+                <p>{userEmail}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={logout}
+                icon={<LogOut size={14} />}
+              >
+                Logout
+              </Button>
+            </div>
+          </div>
+        </Card>
+
         <Card className={styles.section}>
           <h3 className={styles.sectionTitle}>
             <Database size={18} /> Data Management

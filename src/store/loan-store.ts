@@ -13,6 +13,10 @@ interface LoanState {
   loans: Record<string, Loan>;
   payments: Record<string, Payment[]>;
   settings: Settings;
+  userEmail: string | null;
+
+  login: (email: string) => void;
+  logout: () => void;
 
   // Loan CRUD
   addLoan: (loan: Omit<Loan, 'id' | 'createdAt'>) => string;
@@ -40,6 +44,10 @@ export const useLoanStore = create<LoanState>()(
         currency: 'INR',
         seedDataLoaded: false,
       },
+      userEmail: null,
+
+      login: (email) => set({ userEmail: email.trim().toLowerCase() }),
+      logout: () => set({ userEmail: null }),
 
       addLoan: (loanData) => {
         const id = crypto.randomUUID();
